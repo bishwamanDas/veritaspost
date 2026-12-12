@@ -19,4 +19,4 @@ COPY --from=builder /app/apps/api/package.json ./apps/api/package.json
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
 EXPOSE 4000
-CMD ["sh","-c","npx prisma migrate deploy --schema apps/api/prisma/schema.prisma && node apps/api/dist/server.js"]
+CMD ["sh","-c","npx prisma migrate deploy --schema apps/api/prisma/schema.prisma && ./node_modules/.bin/tsx apps/api/prisma/seed.ts && node apps/api/dist/server.js"]

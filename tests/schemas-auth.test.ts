@@ -123,7 +123,7 @@ describe("resolveAIConfig", () => {
       AI_PROVIDER: "gemini",
       GEMINI_API_KEY: "test-gemini-key",
     }) as Record<string, unknown>;
-    expect(config.model).toBe("gemini-2.5-flash");
+    expect(config.model).toBe("gemini-3.5-flash-lite");
     expect(config.missingVar ?? null).toBeNull();
   });
 

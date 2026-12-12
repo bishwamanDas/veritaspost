@@ -1,5 +1,9 @@
 # VeritasPost
 
+**Live App:** https://veritaspost.vercel.app  
+**API Health:** https://api-production-985ec962.up.railway.app/health  
+**Demo Logins:** `approver@veritaspost.demo` / `DemoPass123!` (Approver) · `creator@veritaspost.demo` / `DemoPass123!` (Creator)
+
 ## Overview
 
 VeritasPost is an AI content studio for social publishing with a hard rule at its center: a post may only be published when every factual claim in its copy can be traced back to a verified brand fact sheet.
@@ -243,7 +247,7 @@ npm run dev
 Set `AI_PROVIDER` and the matching key. Generation resolves configuration purely from the environment and fails fast with a named missing variable when a key is absent, so a misconfigured deploy returns a clear 503 instead of silently producing fake copy.
 
 ```bash
-# Gemini (default model gemini-2.5-flash)
+# Gemini (default model gemini-3.5-flash-lite)
 AI_PROVIDER=gemini
 GEMINI_API_KEY=your-key
 
@@ -297,25 +301,26 @@ The BFF pattern is what makes this split work: the browser authenticates against
 | Endpoint | Auth | Description |
 | --- | --- | --- |
 | `GET /health` | Public | Service health |
-| `POST /auth/login` | Public | Sign in, sets the session cookie |
-| `POST /auth/logout` | Session | Clear the session cookie |
-| `GET /auth/me` | Session | Current user |
-| `GET /brands` | Session | List brands |
-| `POST /brands` | Session | Create a brand with its fact sheet |
-| `GET /brands/:id` | Session | Brand detail |
-| `PUT /brands/:id` | Session | Update a brand fact sheet |
-| `POST /posts/generate` | Session | Run the content pipeline for a topic |
-| `GET /posts` | Session | List posts |
-| `GET /posts/:id` | Session | Post detail with claim audit |
-| `PUT /posts/:id` | Session | Edit a post (resets approval when manual) |
-| `POST /posts/:id/regenerate` | Session | Regenerate copy with feedback |
-| `POST /posts/:id/submit` | Session | Move DRAFT or REJECTED to PENDING_APPROVAL |
-| `POST /posts/:id/approve` | Approver | Approve a clean pending post |
-| `POST /posts/:id/reject` | Approver | Reject a pending post |
-| `POST /posts/:id/publish` | Approver | Enqueue a BullMQ publish job |
-| `GET /posts/:id/receipts` | Session | Publish receipts for a post |
-| `GET /dashboard/stats` | Session | Counts and KPIs for the dashboard |
-| `GET /calendar` | Session | Posts positioned for the calendar view |
+| `POST /api/v1/auth/login` | Public | Sign in, sets the session cookie |
+| `POST /api/v1/auth/logout` | Session | Clear the session cookie |
+| `GET /api/v1/auth/me` | Session | Current user |
+| `GET /api/v1/brands` | Session | List brands |
+| `POST /api/v1/brands` | Session | Create a brand with its fact sheet |
+| `PUT /api/v1/brands/:id` | Session | Update a brand fact sheet |
+| `POST /api/v1/posts/generate` | Session | Run the LangGraph content pipeline for a topic |
+| `GET /api/v1/posts` | Session | List posts with filters |
+| `GET /api/v1/posts/:id` | Session | Post detail, versions, approval history, and jobs |
+| `PUT /api/v1/posts/:id` | Session | Edit a post (resets approval when manual) |
+| `POST /api/v1/posts/:id/regenerate` | Session | Regenerate copy with feedback |
+| `POST /api/v1/posts/:id/auto-fix` | Session | Run bounded auto-fix pass for flagged claims |
+| `POST /api/v1/posts/:id/submit` | Session | Move DRAFT or REJECTED to PENDING_APPROVAL |
+| `POST /api/v1/posts/:id/approve` | Approver | Approve a clean pending post |
+| `POST /api/v1/posts/:id/reject` | Approver | Reject a pending post |
+| `POST /api/v1/posts/:id/publish` | Approver | Enqueue an idempotent BullMQ publish job |
+| `GET /api/v1/jobs` | Session | List publish jobs and receipts |
+| `GET /api/v1/jobs/:id` | Session | Publish job detail, attempt logs, and receipt |
+| `POST /api/v1/jobs/:id/retry` | Approver | Retry a failed publish job |
+| `GET /api/v1/dashboard/summary` | Session | KPI counts, status breakdown, and recent jobs |
 
 ## Demo credentials
 
