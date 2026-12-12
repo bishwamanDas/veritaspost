@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CREATOR
+  APPROVER
+  ADMIN
+}
+
+enum Platform {
+  FACEBOOK
+  INSTAGRAM
+}
+
+enum PostStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum SimulateMode {
+  NONE
+  FAIL_ONCE
+  FAIL_ALWAYS
+}
+
+enum PublishStatus {
+  QUEUED
+  SCHEDULED
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+enum ApprovalAction {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  EDITED_RESET
+}
+
+enum PostVersionSource {
+  AI_GENERATED
+  AI_REGENERATED
+  AI_AUTO_FIXED
+  MANUAL_EDIT
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  passwordHash String
+  role      Role     @default(CREATOR)
+  createdAt DateTime @default(now())
+
+  brands          BrandProfile[]   @relation("BrandCreator")
+  posts           ContentPost[]    @relation("PostAuthor")
+  approvalEvents  ApprovalEvent[]  @relation("ApprovalActor")
+  publishJobs     PublishJob[]     @relation("PublishJobQueuedBy")
+  versions        PostVersion[]    @relation("VersionEditor")
+}
+
+model BrandProfile {
+  id                      String   @id @default(cuid())
+  name                    String
+  industry                String?
+  description             String?
+  targetAudience          String?
+  defaultTone             String?
+  verifiedProducts        String[]
+  verifiedOffers          String[]
+  verifiedMetrics         String[]
+  verifiedCertifications  String[]
+  prohibitedPhrases       String[]
+  websiteUrl              String?
+  createdById             String
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  createdBy User          @relation("BrandCreator", fields: [createdById], references: [id])
+  posts     ContentPost[]
+
+  @@index([createdById])
+}
+
+model ContentPost {
+  id                   String     @id @default(cuid())
+  brandProfileId       String
+  authorId             String
+  topic                String
+  targetAudience       String?
+  tone                 String?
+  platforms            Platform[]
+  caption              String     @db.Text
+  hashtags             String[]
+  cta                  String?
+  status               PostStatus @default(DRAFT)
+  revision             Int        @default(1)
+  claimAudit           Json
+  hasUnsupportedClaims Boolean    @default(false)
+  mediaUrl             String?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  brandProfile  BrandProfile    @relation(fields: [brandProfileId], references: [id])
+  author        User            @relation("PostAuthor", fields: [authorId], references: [id])
+  versions      PostVersion[]
+  approvalEvents ApprovalEvent[]
+  publishJobs   PublishJob[]
+  receipts      PublishReceipt[]
+
+  @@index([brandProfileId])
+  @@index([authorId])
+  @@index([status, createdAt])
+}
+
+model PostVersion {
+  id            String            @id @default(cuid())
+  postId        String
+  versionNumber Int
+  caption       String            @db.Text
+  hashtags      String[]
+  cta           String?
+  claimAudit    Json
+  source        PostVersionSource
+  editedById    String?
+  createdAt     DateTime          @default(now())
+
+  post     ContentPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  editedBy User?       @relation("VersionEditor", fields: [editedById], references: [id])
+
+  @@unique([postId, versionNumber])
+  @@index([postId])
+}
+
+model ApprovalEvent {
+  id          String         @id @default(cuid())
+  postId      String
+  actorId     String
+  action      ApprovalAction
+  comment     String?
+  postRevision Int
+  createdAt   DateTime       @default(now())
+
+  post  ContentPost @relation(fields: [postId], references: [id])
+  actor User        @relation("ApprovalActor", fields: [actorId], references: [id])
+
+  @@index([postId])
+  @@index([actorId])
+}
+
+model PublishJob {
+  id             String        @id @default(cuid())
+  postId         String
+  platform       Platform
+  postRevision   Int
+  idempotencyKey String        @unique
+  bullmqJobId    String?
+  status         PublishStatus @default(QUEUED)
+  scheduledFor   DateTime?
+  attempts       Int           @default(0)
+  maxAttempts    Int           @default(3)
+  simulateMode   SimulateMode  @default(NONE)
+  lastError      String?
+  attemptLogs    Json          @default("[]")
+  queuedById     String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  publishedAt    DateTime?
+
+  post     ContentPost     @relation(fields: [postId], references: [id])
+  queuedBy User            @relation("PublishJobQueuedBy", fields: [queuedById], references: [id])
+  receipt  PublishReceipt?
+
+  @@index([postId])
+  @@index([queuedById])
+  @@index([status, createdAt])
+}
+
+model PublishReceipt {
+  id              String   @id @default(cuid())
+  publishJobId    String   @unique
+  postId          String
+  platform        Platform
+  idempotencyKey  String   @unique
+  provider        String   @default("MOCK_META")
+  externalPostId  String
+  permalink       String
+  payloadSnapshot Json
+  publishedAt     DateTime @default(now())
+
+  publishJob PublishJob  @relation(fields: [publishJobId], references: [id], onDelete: Cascade)
+  post       ContentPost @relation(fields: [postId], references: [id])
+
+  @@index([postId])
+}
